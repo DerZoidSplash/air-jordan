@@ -1,0 +1,567 @@
+/* ==========================================================================
+   Air Jordan — Museum Exhibit Stylesheet
+   ========================================================================== */
+
+/*
+  PSEUDOCODE — DESIGN TOKENS & GLOBAL RESET
+  DEFINE theme colors (dark museum background, off-white text, muted secondary)
+  DEFINE condensed display font stack and clean body font stack
+  APPLY border-box sizing to all elements and prevent horizontal overflow
+*/
+:root {
+  --bg-page: #0a0a0d;
+  --bg-stage: #121218;
+  --text-primary: #f4f3ef;
+  --text-secondary: #a4a4ae;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --font-display: "Barlow Condensed", "DIN Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Futura", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: auto;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  overflow-x: hidden;
+}
+
+/* ==========================================================================
+   Hero Section
+   ========================================================================== */
+
+/*
+  PSEUDOCODE — HERO LAYOUT
+  FILL at least 100% of viewport height
+  CENTER logo and subtitle vertically and horizontally with subtle spotlight gradient
+  PIN scroll-cue to bottom center and pulse vertical line smoothly
+*/
+.hero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 1.5rem;
+  text-align: center;
+  background: radial-gradient(circle at 50% 45%, #171720 0%, var(--bg-page) 70%);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hero-content {
+  max-width: 56rem;
+}
+
+.hero-eyebrow {
+  margin: 0 0 1rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(4.25rem, 13vw, 10rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Scale logo responsively up to 540px wide while keeping aspect ratio */
+.hero-logo {
+  display: block;
+  width: min(76vw, 540px);
+  height: auto;
+  margin: 0 auto;
+  user-select: none;
+}
+
+.hero-subtitle {
+  margin: 1.5rem auto 0;
+  max-width: 40ch;
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.scroll-cue {
+  position: absolute;
+  bottom: 2.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.scroll-cue-text {
+  font-size: 0.75rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.scroll-cue-line {
+  width: 1px;
+  height: 2.75rem;
+  background: linear-gradient(to bottom, rgba(244, 243, 239, 0.7), transparent);
+  animation: cuePulse 2.2s ease-in-out infinite;
+}
+
+@keyframes cuePulse {
+  0%,
+  100% {
+    transform: scaleY(0.7);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   Shoe Section (Desktop: Left 60% Model + Far-Left Progress Bar, Right 40% Text)
+   ========================================================================== */
+
+/*
+  PSEUDOCODE — FULL-SCREEN SHOE SECTION
+  SET default --accent-color (overridden per shoe by JS from shoes.json)
+  LOCK section to 100% viewport height so GSAP ScrollTrigger can pin it cleanly
+  ARRANGE inner container as horizontal flex row:
+    - Left column (60%): thin vertical progress track + 3D model stage
+    - Right column (40%): sneaker metadata, condensed title, colourway, description
+*/
+.shoe-section {
+  --accent-color: #ce1126;
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  min-height: 620px;
+  padding: clamp(2rem, 4vw, 4rem) clamp(1.5rem, 5vw, 5rem);
+  display: flex;
+  align-items: center;
+  background-color: var(--bg-page);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.shoe-inner {
+  width: 100%;
+  max-width: 1440px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(2rem, 4vw, 4.5rem);
+}
+
+/*
+  PSEUDOCODE — MODEL COLUMN & VERTICAL PROGRESS BAR
+  ALLOCATE 60% width to model area
+  PLACE 3px .progress-track on far left, stretching full height of stage
+  FILL .progress-fill from top to bottom using transform: scaleY(0..1) driven by scroll
+*/
+.shoe-model-col {
+  flex: 0 0 60%;
+  max-width: 60%;
+  height: 78%;
+  min-height: 360px;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(1rem, 2.2vw, 2rem);
+}
+
+.progress-track {
+  position: relative;
+  flex: 0 0 3px;
+  width: 3px;
+  background-color: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  position: absolute;
+  inset: 0;
+  background-color: var(--accent-color);
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+/*
+  PSEUDOCODE — 3D STAGE & INTERACTION CURSORS
+  CREATE subtle museum spotlight radial glow behind the 3D canvas
+  SET grab / grabbing cursors on canvas to hint drag-to-rotate
+  ALLOW vertical touch scrolling (pan-y) around the canvas area
+*/
+.shoe-stage {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  border-radius: 12px;
+  background: radial-gradient(
+    circle at 50% 52%,
+    rgba(255, 255, 255, 0.065) 0%,
+    rgba(255, 255, 255, 0.02) 45%,
+    transparent 74%
+  );
+  overflow: hidden;
+}
+
+.shoe-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.shoe-canvas:active {
+  cursor: grabbing;
+}
+
+.drag-hint {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(10, 10, 13, 0.65);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  pointer-events: none;
+  user-select: none;
+}
+
+/*
+  PSEUDOCODE — LOADING & ERROR OVERLAYS
+  COVER .shoe-stage with centered overlay while .glb downloads
+  HIDE overlay once [hidden] attribute is set by shoeViewer.js
+  IF model load fails THEN reveal dashed .error-placeholder card
+*/
+.stage-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 2rem;
+  text-align: center;
+  background: rgba(10, 10, 13, 0.72);
+  transition: opacity 0.3s ease;
+}
+
+.stage-overlay[hidden] {
+  display: none;
+}
+
+.loader-spinner {
+  width: 28px;
+  height: 28px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--accent-color);
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loader-text {
+  margin: 0;
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.error-placeholder {
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(18, 18, 24, 0.85);
+}
+
+.error-badge {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--accent-color);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-color);
+}
+
+.error-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.error-message {
+  margin: 0;
+  max-width: 28ch;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/*
+  PSEUDOCODE — RIGHT TEXT COLUMN (40% WIDTH)
+  TAKE remaining 40% width next to model column
+  STYLE condensed uppercase shoe headline, --accent-color colourway,
+  and 44ch max-width body text for comfortable reading
+*/
+.shoe-info-col {
+  flex: 1;
+  min-width: 0;
+  padding-right: 1rem;
+}
+
+.shoe-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+.shoe-index {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.shoe-meta-divider {
+  width: 2rem;
+  height: 1px;
+  background-color: var(--accent-color);
+}
+
+.shoe-year {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--text-primary);
+}
+
+.shoe-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 5.4vw, 4.75rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+}
+
+.shoe-colourway {
+  margin: 0.85rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-color);
+}
+
+.shoe-description {
+  margin: 1.75rem 0 0;
+  max-width: 44ch;
+  font-size: clamp(0.98rem, 1.15vw, 1.08rem);
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   Closing Legacy Section
+   ========================================================================== */
+
+/*
+  PSEUDOCODE — CLOSING LEGACY SECTION
+  CENTER final narrative block vertically inside 75vh footer
+  STYLE pill-shaped "Back to top" button with subtle hover highlight
+*/
+.closing {
+  min-height: 75vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rem 1.5rem;
+  text-align: center;
+  background: radial-gradient(circle at 50% 60%, #15151d 0%, var(--bg-page) 70%);
+}
+
+.closing-inner {
+  max-width: 44rem;
+}
+
+.closing-eyebrow {
+  margin: 0 0 1rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.closing-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 6vw, 5rem);
+  font-weight: 800;
+  line-height: 0.96;
+  text-transform: uppercase;
+}
+
+.closing-body {
+  margin: 1.75rem auto 0;
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+
+.back-to-top {
+  display: inline-block;
+  margin-top: 2.5rem;
+  padding: 0.75rem 1.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.back-to-top:hover {
+  border-color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* ==========================================================================
+   Mobile Layout: Stack Model Above Text, Keep Progress Bar on Model's Left
+   ========================================================================== */
+
+/*
+  PSEUDOCODE — RESPONSIVE BREAKPOINT (<= 900px)
+  STACK .shoe-inner vertically (3D model column on top, text column below)
+  KEEP .shoe-model-col as a horizontal row so .progress-track stays on the left of the model
+  SCALE down headline and description spacing to fit cleanly inside 100svh
+*/
+@media (max-width: 900px) {
+  .shoe-section {
+    height: 100vh;
+    height: 100svh;
+    min-height: 640px;
+    padding: 1.5rem 1.25rem 2rem;
+  }
+
+  .shoe-inner {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 1.25rem;
+  }
+
+  .shoe-model-col {
+    flex: 1 1 46%;
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    min-height: 220px;
+    max-height: 52%;
+    gap: 0.85rem;
+  }
+
+  .shoe-info-col {
+    flex: 0 0 auto;
+    padding-right: 0;
+  }
+
+  .shoe-meta {
+    margin-bottom: 0.65rem;
+  }
+
+  .shoe-name {
+    font-size: clamp(2.2rem, 9vw, 3rem);
+  }
+
+  .shoe-colourway {
+    margin-top: 0.45rem;
+    font-size: 1.2rem;
+  }
+
+  .shoe-description {
+    margin-top: 0.85rem;
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+
+  .drag-hint {
+    bottom: 0.65rem;
+    font-size: 0.66rem;
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion
+   ========================================================================== */
+
+/*
+  PSEUDOCODE — ACCESSIBILITY: PREFERS-REDUCED-MOTION
+  WHEN user requests reduced motion:
+    STOP pulsing scroll cue animation
+    SLOW down loader spinner
+    REMOVE hover/overlay transition animations
+*/
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue-line {
+    animation: none;
+    opacity: 0.75;
+  }
+
+  .loader-spinner {
+    animation-duration: 1.8s;
+  }
+
+  .back-to-top,
+  .stage-overlay {
+    transition: none;
+  }
+}

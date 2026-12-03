@@ -1,0 +1,22 @@
+{
+  "name": "02-stage-2",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Air Jordan interactive 3D storytelling exhibit",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    PSEUDOCODE — PAGE SETUP
+    1. SET character encoding to UTF-8 and viewport for responsive scaling
+    2. LOAD display font (Barlow Condensed) and body font (Inter)
+    3. DEFINE importmap so Three.js & GSAP resolve even without Vite bundler
+    4. LINK main stylesheet from ./css/style.css
+  -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Jordan — Six Iconic Sneakers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.15.1/index.js",
+        "gsap/ScrollTrigger": "https://cdn.jsdelivr.net/npm/gsap@3.15.1/ScrollTrigger.js"
+      }
+    }
+  </script>
+  <script type="module" crossorigin src="/assets/index-DU6JELRC.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-DbAdQwf7.css">
+</head>
+<body>
+  <main>
+    <!--
+      PSEUDOCODE — SECTION 1: HERO
+      DISPLAY full-screen museum intro:
+        - Year span eyebrow ("1985 — 1996")
+        - Brand logo inside <h1>:
+            TRY loading /img/logo.png (Vite public path)
+            IF load fails THEN fallback to ./public/img/logo.png (static server path)
+        - One-line subtitle
+        - Bottom "scroll to explore" animated cue
+    -->
+    <header class="hero" id="hero">
+      <div class="hero-content">
+        <p class="hero-eyebrow">1985 &mdash; 1996</p>
+        <h1 class="hero-title">
+          <img
+            src="/img/logo.png"
+            onerror="if (!this.dataset.fb) { this.dataset.fb = '1'; this.src = './public/img/logo.png'; }"
+            alt="Air Jordan"
+            class="hero-logo"
+          />
+        </h1>
+        <p class="hero-subtitle">Six silhouettes that reshaped basketball, design, and sneaker culture.</p>
+      </div>
+      <div class="scroll-cue" aria-hidden="true">
+        <span class="scroll-cue-text">scroll to explore</span>
+        <span class="scroll-cue-line"></span>
+      </div>
+    </header>
+
+    <!--
+      PSEUDOCODE — SECTION 2: SIX SHOE EXHIBITS (DYNAMIC)
+      CREATE empty mount container #shoes-container
+      FOR EACH shoe in js/shoes.json (AJ 1, 3, 4, 5, 6, 11):
+        JS injects a full-screen <section class="shoe-section"> containing:
+          LEFT (60%): thin vertical progress bar + 3D WebGL canvas + loader/error overlays
+          RIGHT (40%): index/year, name, colourway, and story description
+    -->
+    <div id="shoes-container"></div>
+
+    <!--
+      PSEUDOCODE — PROTOCOL GUARD
+      IF page is opened directly via file:// THEN
+        SHOW message explaining that a local server (npm run dev) is required
+        because browsers block ES modules and .glb fetches over file://
+    -->
+    <script>
+      if (window.location.protocol === 'file:') {
+        var container = document.getElementById('shoes-container');
+        container.innerHTML =
+          '<section class="shoe-section" style="height:auto;min-height:40vh;justify-content:center;text-align:center;">' +
+          '<div style="max-width:40rem;padding:2rem;">' +
+          '<h2 class="shoe-name" style="font-size:2.2rem;">Local Server Required</h2>' +
+          '<p class="shoe-description" style="margin:1rem auto 0;">Browsers block 3D models and ES modules over <code>file://</code>. Run <code>npm run dev</code> in this folder (or open via a local dev server) to view the interactive 3D shoes.</p>' +
+          '</div></section>';
+      }
+    </script>
+
+    <!--
+      PSEUDOCODE — SECTION 3: CLOSING LEGACY
+      DISPLAY short closing summary about the Air Jordan line's legacy
+      INCLUDE "Back to top" anchor link scrolling back to #hero
+    -->
+    <footer class="closing" id="legacy">
+      <div class="closing-inner">
+        <p class="closing-eyebrow">The Legacy</p>
+        <h2 class="closing-title">More Than a Shoe</h2>
+        <p class="closing-body">
+          What began in 1985 as a single rule-breaking signature sneaker grew into a cultural
+          language of its own. Across championship runs, technical breakthroughs, and bold
+          materials, these six silhouettes helped turn athletic footwear into an enduring form
+          of design history.
+        </p>
+        <a href="#hero" class="back-to-top">Back to top</a>
+      </div>
+    </footer>
+  </main>
+
+  <!--
+    PSEUDOCODE — ENTRY SCRIPT
+    LOAD ./js/main.js as an ES module to fetch shoes.json, initialize Three.js
+    3D viewers, and attach GSAP ScrollTrigger pinning + scroll animations
+  -->
+</body>
+</html>

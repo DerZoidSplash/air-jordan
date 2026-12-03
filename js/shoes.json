@@ -1,0 +1,68 @@
+[
+  {
+    "id": "jordan1",
+    "indexLabel": "01",
+    "name": "Air Jordan 1",
+    "colourway": "\"Chicago\"",
+    "year": "1985",
+    "description": "Designed by Peter Moore, the Air Jordan 1 launched Michael Jordan's signature line. Its bold colours broke with the mostly white basketball shoes of the era, and Nike turned an NBA uniform controversy into marketing legend. It helped create modern sneaker culture.",
+    "modelPath": "/models/jordan1.glb",
+    "accentColor": "#CE1126",
+    "isDarkUpper": false
+  },
+  {
+    "id": "jordan3",
+    "indexLabel": "02",
+    "name": "Air Jordan 3",
+    "colourway": "\"Black Cement\"",
+    "year": "1988",
+    "description": "Tinker Hatfield's first Jordan design introduced elephant print, visible Air in the line and the Jumpman logo on the tongue. Jordan wore this colourway at the 1988 All-Star Game, where he was named MVP, and the model helped keep him with Nike.",
+    "modelPath": "/models/jordan3.glb",
+    "accentColor": "#A2A6AD",
+    "isDarkUpper": true
+  },
+  {
+    "id": "jordan4",
+    "indexLabel": "03",
+    "name": "Air Jordan 4",
+    "colourway": "\"Bred\"",
+    "year": "1989",
+    "description": "Hatfield added mesh panels and distinctive side \"wings\" for a lighter, more supportive shoe. Jordan wore this colourway when he hit \"The Shot\" against Cleveland in the 1989 playoffs, cementing its place in basketball history.",
+    "modelPath": "/models/jordan4.glb",
+    "accentColor": "#D62828",
+    "isDarkUpper": true
+  },
+  {
+    "id": "jordan5",
+    "indexLabel": "04",
+    "name": "Air Jordan 5",
+    "colourway": "\"Fire Red\"",
+    "year": "1990",
+    "description": "Inspired partly by WWII fighter planes, the 5 featured shark-tooth midsole details, a reflective tongue and a translucent outsole. Its aggressive design matched Jordan's attacking style and pushed basketball shoes further into streetwear.",
+    "modelPath": "/models/jordan5.glb",
+    "accentColor": "#EF3E36",
+    "isDarkUpper": false
+  },
+  {
+    "id": "jordan6",
+    "indexLabel": "05",
+    "name": "Air Jordan 6",
+    "colourway": "\"White Infrared\"",
+    "year": "1991",
+    "description": "With a clean toe, heel pull tab and sports car influences, the 6 was built for speed and easy wear. This crisp white colourway with Infrared accents became a classic, and the model is forever linked to Jordan's first NBA championship.",
+    "modelPath": "/models/jordan6.glb",
+    "accentColor": "#FF3B5C",
+    "isDarkUpper": false
+  },
+  {
+    "id": "jordan11",
+    "indexLabel": "06",
+    "name": "Air Jordan 11",
+    "colourway": "\"Bred\"",
+    "year": "1996",
+    "description": "Hatfield combined glossy patent leather, ballistic mesh and a translucent sole, bringing a formal look to a performance shoe. Jordan wore the \"Bred\" during the 1996 playoffs on the way to his fourth championship, making it one of the most celebrated sneakers ever made.",
+    "modelPath": "/models/jordan11.glb",
+    "accentColor": "#C8102E",
+    "isDarkUpper": true
+  }
+]
