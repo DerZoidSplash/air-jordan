@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import gsap from 'gsap';
 
 const TARGET_MODEL_SIZE = 2.4;
 const INITIAL_YAW = -Math.PI * 0.22;
@@ -40,21 +41,38 @@ function createContactShadowTexture() {
  * Create an interactive 3D shoe viewer inside a shoe section stage.
  */
 export function createShoeViewer({
+  shoeId,
+  sectionEl,
   stageEl,
   canvasEl,
   loaderEl,
   loaderTextEl,
   errorEl,
+  hotspotLayerEl,
+  hotspotCardEl,
+  hotspotCardTitleEl,
+  hotspotCardBodyEl,
+  hotspotCardCloseEl,
+  hotspots = [],
   modelPath,
   accentColor,
   isDarkUpper,
   reducedMotion,
+  isDevMode = false,
+  onDevPick = null,
 }) {
   let isLoaded = false;
   let isLoading = false;
   let isActive = false;
   let rafId = null;
   let targetScrollAngle = INITIAL_YAW;
+  let latestScrollProgress = 0;
+
+  let loadedModel = null;
+  let isHotspotOpen = false;
+  let activeHotspotId = null;
+  let lastTriggerEl = null;
+  let cameraTween = null;
 
   // Renderer
   const renderer = new THREE.WebGLRenderer({
@@ -160,8 +178,55 @@ export function createShoeViewer({
   shadowReceiver.receiveShadow = true;
   scene.add(shadowReceiver);
 
-  // Keep canvas sized cleanly to its stage container and fit narrow viewports
+  // Hotspot markers and 3D anchors
+  const hotspotEntries = hotspots.map((hotspot) => {
+    const buttonEl = document.createElement('button');
+    buttonEl.type = 'button';
+    buttonEl.className = 'hotspot-marker';
+    buttonEl.setAttribute('aria-label', hotspot.title);
+    buttonEl.setAttribute('aria-expanded', 'false');
+    buttonEl.setAttribute('aria-controls', `${shoeId}-hotspot-card`);
+
+    const dotEl = document.createElement('span');
+    dotEl.className = 'hotspot-dot';
+    dotEl.setAttribute('aria-hidden', 'true');
+
+    const tooltipEl = document.createElement('span');
+    tooltipEl.className = 'hotspot-tooltip';
+    tooltipEl.setAttribute('aria-hidden', 'true');
+    tooltipEl.textContent = hotspot.title;
+
+    buttonEl.appendChild(dotEl);
+    buttonEl.appendChild(tooltipEl);
+
+    buttonEl.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openHotspot(hotspot.id, buttonEl);
+    });
+
+    hotspotLayerEl.appendChild(buttonEl);
+
+    return {
+      data: hotspot,
+      anchor: null,
+      buttonEl,
+    };
+  });
+
+  // Camera state helpers
   const viewDirection = new THREE.Vector3();
+
+  function getDefaultCameraDistance() {
+    return camera.aspect < 1.1 ? 4.3 / Math.max(camera.aspect, 0.65) : 4.3;
+  }
+
+  function getDefaultCameraState() {
+    const dir = new THREE.Vector3(0, 0.55, 4.3).normalize();
+    return {
+      position: dir.multiplyScalar(getDefaultCameraDistance()),
+      target: new THREE.Vector3(0, 0, 0),
+    };
+  }
 
   function resize() {
     const width = stageEl.clientWidth;
@@ -169,13 +234,14 @@ export function createShoeViewer({
     if (width === 0 || height === 0) return;
 
     camera.aspect = width / height;
-    const desiredDistance =
-      camera.aspect < 1.1 ? 4.3 / Math.max(camera.aspect, 0.65) : 4.3;
 
-    viewDirection.subVectors(camera.position, controls.target);
-    if (viewDirection.lengthSq() > 0) {
-      viewDirection.normalize().multiplyScalar(desiredDistance);
-      camera.position.copy(controls.target).add(viewDirection);
+    if (!isHotspotOpen) {
+      const desiredDistance = getDefaultCameraDistance();
+      viewDirection.subVectors(camera.position, controls.target);
+      if (viewDirection.lengthSq() > 0) {
+        viewDirection.normalize().multiplyScalar(desiredDistance);
+        camera.position.copy(controls.target).add(viewDirection);
+      }
     }
 
     camera.updateProjectionMatrix();
@@ -187,8 +253,290 @@ export function createShoeViewer({
   resizeObserver.observe(stageEl);
   resize();
 
+  // Project 3D hotspot anchors into stage coordinates and fade when facing away
+  const tmpWorldPos = new THREE.Vector3();
+  const tmpProjected = new THREE.Vector3();
+  const tmpOutward = new THREE.Vector3();
+  const tmpToCamera = new THREE.Vector3();
+
+  function updateHotspots() {
+    if (!isLoaded || hotspotEntries.length === 0) return;
+
+    const width = stageEl.clientWidth;
+    const height = stageEl.clientHeight;
+    if (width === 0 || height === 0) return;
+
+    pivotGroup.updateMatrixWorld(true);
+
+    hotspotEntries.forEach((entry) => {
+      if (!entry.anchor) return;
+
+      entry.anchor.getWorldPosition(tmpWorldPos);
+      tmpProjected.copy(tmpWorldPos).project(camera);
+
+      const x = (tmpProjected.x * 0.5 + 0.5) * width;
+      const y = (-tmpProjected.y * 0.5 + 0.5) * height;
+      entry.buttonEl.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+
+      // Vector from shoe center (0,0,0) outward vs vector toward camera
+      tmpOutward.copy(tmpWorldPos);
+      const outwardLen = tmpOutward.length();
+      let isFacingCamera = true;
+      if (outwardLen > 0.001) {
+        tmpOutward.divideScalar(outwardLen);
+        tmpToCamera.subVectors(camera.position, tmpWorldPos).normalize();
+        isFacingCamera = tmpOutward.dot(tmpToCamera) > -0.05;
+      }
+
+      const isBehindCamera = tmpProjected.z > 1;
+      const isCurrent = activeHotspotId === entry.data.id;
+      const occluded = !isCurrent && (isBehindCamera || !isFacingCamera);
+      entry.buttonEl.classList.toggle('is-occluded', occluded);
+    });
+  }
+
+  function animateCameraTo(destPos, destTarget, onComplete) {
+    if (cameraTween) {
+      cameraTween.kill();
+      cameraTween = null;
+    }
+
+    if (reducedMotion) {
+      camera.position.copy(destPos);
+      controls.target.copy(destTarget);
+      controls.enabled = true;
+      controls.update();
+      renderOnce();
+      if (onComplete) onComplete();
+      return;
+    }
+
+    const state = {
+      px: camera.position.x,
+      py: camera.position.y,
+      pz: camera.position.z,
+      tx: controls.target.x,
+      ty: controls.target.y,
+      tz: controls.target.z,
+    };
+
+    controls.enabled = false;
+    cameraTween = gsap.to(state, {
+      px: destPos.x,
+      py: destPos.y,
+      pz: destPos.z,
+      tx: destTarget.x,
+      ty: destTarget.y,
+      tz: destTarget.z,
+      duration: 1.0,
+      ease: 'power3.inOut',
+      onUpdate: () => {
+        camera.position.set(state.px, state.py, state.pz);
+        controls.target.set(state.tx, state.ty, state.tz);
+        camera.lookAt(controls.target);
+        renderer.render(scene, camera);
+        updateHotspots();
+      },
+      onComplete: () => {
+        cameraTween = null;
+        controls.target.copy(destTarget);
+        controls.enabled = true;
+        controls.update();
+        renderOnce();
+        if (onComplete) onComplete();
+      },
+    });
+  }
+
+  function openHotspot(hotspotId, triggerEl = null) {
+    const entry = hotspotEntries.find((item) => item.data.id === hotspotId);
+    if (!entry) return;
+
+    activeHotspotId = hotspotId;
+    lastTriggerEl = triggerEl || entry.buttonEl;
+    isHotspotOpen = true;
+
+    hotspotEntries.forEach((item) => {
+      const active = item.data.id === hotspotId;
+      item.buttonEl.classList.toggle('is-active', active);
+      item.buttonEl.setAttribute('aria-expanded', active ? 'true' : 'false');
+    });
+
+    hotspotCardTitleEl.textContent = entry.data.title;
+    hotspotCardBodyEl.textContent = entry.data.description;
+    hotspotCardEl.setAttribute('aria-label', entry.data.title);
+    hotspotCardEl.hidden = false;
+    stageEl.classList.add('has-active-hotspot');
+
+    // Allow wider polar angles so underside / tongue close-ups are not clamped
+    controls.minPolarAngle = Math.PI * 0.1;
+    controls.maxPolarAngle = Math.PI * 0.82;
+
+    pivotGroup.updateMatrixWorld(true);
+    const destPos = pivotGroup.localToWorld(
+      new THREE.Vector3(
+        entry.data.cameraPosition.x,
+        entry.data.cameraPosition.y,
+        entry.data.cameraPosition.z
+      )
+    );
+    const destTarget = pivotGroup.localToWorld(
+      new THREE.Vector3(
+        entry.data.cameraTarget.x,
+        entry.data.cameraTarget.y,
+        entry.data.cameraTarget.z
+      )
+    );
+
+    animateCameraTo(destPos, destTarget);
+  }
+
+  function closeHotspot(immediate = false, restoreFocus = false) {
+    if (!isHotspotOpen && activeHotspotId === null && hotspotCardEl.hidden) {
+      return;
+    }
+
+    const prevTrigger = lastTriggerEl;
+    activeHotspotId = null;
+    isHotspotOpen = false;
+    lastTriggerEl = null;
+
+    hotspotEntries.forEach((item) => {
+      item.buttonEl.classList.remove('is-active');
+      item.buttonEl.setAttribute('aria-expanded', 'false');
+    });
+
+    hotspotCardEl.hidden = true;
+    stageEl.classList.remove('has-active-hotspot');
+
+    controls.minPolarAngle = Math.PI * 0.2;
+    controls.maxPolarAngle = Math.PI * 0.62;
+
+    if (!reducedMotion) {
+      targetScrollAngle = INITIAL_YAW + latestScrollProgress * Math.PI * 2;
+    }
+
+    const defaultState = getDefaultCameraState();
+    if (immediate || reducedMotion) {
+      if (cameraTween) {
+        cameraTween.kill();
+        cameraTween = null;
+      }
+      camera.position.copy(defaultState.position);
+      controls.target.copy(defaultState.target);
+      controls.enabled = true;
+      controls.update();
+      renderOnce();
+    } else {
+      animateCameraTo(defaultState.position, defaultState.target);
+    }
+
+    if (restoreFocus && prevTrigger) {
+      prevTrigger.focus({ preventScroll: true });
+    }
+  }
+
+  // Close interactions: close button, Escape key, and clicking empty space
+  hotspotCardCloseEl.addEventListener('click', (event) => {
+    event.stopPropagation();
+    closeHotspot(false, true);
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && activeHotspotId !== null) {
+      closeHotspot(false, true);
+    }
+  });
+
+  // Dev Mode (?dev=1) raycaster coordinate picker
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  let devMarkerMesh = null;
+
+  function round3(value) {
+    return Number(value.toFixed(3));
+  }
+
+  function toVecObj(vec) {
+    return { x: round3(vec.x), y: round3(vec.y), z: round3(vec.z) };
+  }
+
+  function pickDevCoordinates(clientX, clientY) {
+    if (!loadedModel) return false;
+
+    const rect = canvasEl.getBoundingClientRect();
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hits = raycaster.intersectObject(loadedModel, true);
+    if (hits.length === 0) return false;
+
+    const hitWorldPoint = hits[0].point.clone();
+    const localPoint = loadedModel.worldToLocal(hitWorldPoint);
+    const camPosLocal = pivotGroup.worldToLocal(camera.position.clone());
+    const camTargetLocal = pivotGroup.worldToLocal(controls.target.clone());
+
+    if (!devMarkerMesh) {
+      devMarkerMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.024, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x5ce1e6 })
+      );
+      loadedModel.add(devMarkerMesh);
+    }
+    devMarkerMesh.position.copy(localPoint);
+    renderOnce();
+
+    const payload = {
+      shoeId,
+      position: toVecObj(localPoint),
+      cameraPosition: toVecObj(camPosLocal),
+      cameraTarget: toVecObj(camTargetLocal),
+      worldCameraPosition: toVecObj(camera.position),
+      worldCameraTarget: toVecObj(controls.target),
+    };
+
+    console.log(`[Dev Picker] ${shoeId}`, payload);
+    if (onDevPick) onDevPick(payload);
+    return true;
+  }
+
+  let pointerDownPos = null;
+
+  sectionEl.addEventListener('pointerdown', (event) => {
+    pointerDownPos = { x: event.clientX, y: event.clientY };
+  });
+
+  sectionEl.addEventListener('pointerup', (event) => {
+    if (!pointerDownPos) return;
+    const dx = event.clientX - pointerDownPos.x;
+    const dy = event.clientY - pointerDownPos.y;
+    pointerDownPos = null;
+
+    // Ignore drags (e.g. rotating the shoe with OrbitControls)
+    if (Math.hypot(dx, dy) >= 6) return;
+
+    if (
+      event.target.closest('.hotspot-card') ||
+      event.target.closest('.hotspot-marker') ||
+      event.target.closest('.dev-picker')
+    ) {
+      return;
+    }
+
+    if (isDevMode && event.target === canvasEl && loadedModel) {
+      const picked = pickDevCoordinates(event.clientX, event.clientY);
+      if (picked) return;
+    }
+
+    if (activeHotspotId !== null) {
+      closeHotspot(false, false);
+    }
+  });
+
   function renderOnce() {
     renderer.render(scene, camera);
+    updateHotspots();
   }
 
   function animate() {
@@ -197,12 +545,15 @@ export function createShoeViewer({
       return;
     }
 
-    if (!reducedMotion) {
+    if (!reducedMotion && !isHotspotOpen) {
       pivotGroup.rotation.y += (targetScrollAngle - pivotGroup.rotation.y) * 0.1;
     }
 
-    controls.update();
+    if (controls.enabled) {
+      controls.update();
+    }
     renderer.render(scene, camera);
+    updateHotspots();
     rafId = requestAnimationFrame(animate);
   }
 
@@ -217,8 +568,28 @@ export function createShoeViewer({
   }
 
   function setScrollProgress(progress) {
-    if (reducedMotion) return;
+    latestScrollProgress = progress;
+    if (reducedMotion || isHotspotOpen) return;
     targetScrollAngle = INITIAL_YAW + progress * Math.PI * 2;
+  }
+
+  function zoomBy(factor) {
+    viewDirection.subVectors(camera.position, controls.target);
+    const nextLen = THREE.MathUtils.clamp(viewDirection.length() * factor, 1.0, 6.5);
+    if (viewDirection.lengthSq() > 0) {
+      viewDirection.normalize().multiplyScalar(nextLen);
+      camera.position.copy(controls.target).add(viewDirection);
+      controls.update();
+      renderOnce();
+    }
+  }
+
+  function resetView() {
+    const defaultState = getDefaultCameraState();
+    camera.position.copy(defaultState.position);
+    controls.target.copy(defaultState.target);
+    controls.update();
+    renderOnce();
   }
 
   function load() {
@@ -235,6 +606,7 @@ export function createShoeViewer({
         path,
         (gltf) => {
           const model = gltf.scene;
+          loadedModel = model;
 
           // Enable shadows on all meshes
           model.traverse((child) => {
@@ -266,9 +638,22 @@ export function createShoeViewer({
 
           pivotGroup.add(model);
 
+          // Attach hotspot anchors in the model's local space
+          hotspotEntries.forEach((entry) => {
+            const anchor = new THREE.Object3D();
+            anchor.position.set(
+              entry.data.position.x,
+              entry.data.position.y,
+              entry.data.position.z
+            );
+            model.add(anchor);
+            entry.anchor = anchor;
+          });
+
           isLoaded = true;
           isLoading = false;
           loaderEl.hidden = true;
+          hotspotLayerEl.hidden = false;
           renderOnce();
         },
         (progressEvent) => {
@@ -297,5 +682,8 @@ export function createShoeViewer({
     load,
     setActive,
     setScrollProgress,
+    closeHotspot,
+    zoomBy,
+    resetView,
   };
 }
